@@ -52,8 +52,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
       <h1>🛡 Moderation DAO</h1>
       <div style="font-size:11px;color:#666;margin-top:4px;">5 AI validators · Consensus via Optimistic Democracy</div>
     </div>
-    <div>
+    <div style="display:flex;gap:10px;align-items:center;">
       <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/address/0x02AccFdc65cC031626727F3285E2f870fFBA5887" target="_blank">View on Explorer ↗</a>
+      <button class="btn btn-outline btn-sm" id="connectBtn">Connect Wallet</button>
     </div>
   </div>
 
@@ -185,6 +186,15 @@ document.getElementById('submitReportBtn').onclick = async () => {
     toast('Report submitted and confirmed!', 'success');
     loadStats();
   } catch(e) { toast(e.reason || e.message, 'error'); }
+};
+
+document.getElementById('connectBtn').onclick = async () => {
+  try {
+    const addr = await connectWallet();
+    document.getElementById('connectBtn').textContent = addr.slice(0,6)+'...'+addr.slice(-4);
+    document.getElementById('connectBtn').className = 'btn btn-primary btn-sm';
+    toast('Wallet connected!', 'success');
+  } catch(e) { toast('Connect failed: ' + e.message, 'error'); }
 };
 
 function toast(msg, type) {
