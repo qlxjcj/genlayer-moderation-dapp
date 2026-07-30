@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moderation DAO — GenLayer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0f; color: #e0e0e0; }
+.container { max-width: 900px; margin: 0 auto; padding: 20px; }
+.header { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid #1a1a2e; margin-bottom: 24px; }
+.header h1 { font-size: 1.4em; color: #7c3aed; }
+.btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all .2s; }
+.btn-primary { background: #7c3aed; color: white; }
+.btn-primary:hover { background: #6d28d9; }
+.btn-outline { background: transparent; border: 1px solid #7c3aed; color: #7c3aed; }
+.btn-outline:hover { background: #7c3aed20; }
+.btn-sm { padding: 6px 14px; font-size: 12px; }
+.card { background: #12121a; border: 1px solid #1a1a2e; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.card h2 { font-size: 1.1em; margin-bottom: 12px; color: #a78bfa; }
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tab { padding: 8px 20px; border-radius: 8px; cursor: pointer; background: #12121a; border: 1px solid #1a1a2e; color: #888; font-size: 14px; }
+.tab.active { background: #7c3aed20; border-color: #7c3aed; color: #a78bfa; }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; font-size: 12px; color: #888; margin-bottom: 4px; }
+.form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #1a1a2e; background: #0a0a0f; color: #e0e0e0; font-size: 14px; }
+.form-group textarea { min-height: 80px; resize: vertical; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat { background: #12121a; border: 1px solid #1a1a2e; border-radius: 10px; padding: 16px; text-align: center; }
+.stat .num { font-size: 1.8em; font-weight: 700; color: #a78bfa; }
+.stat .label { font-size: 11px; color: #666; margin-top: 4px; }
+.leaderboard { list-style: none; }
+.leaderboard li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1a1a2e; font-size: 13px; }
+.leaderboard .addr { font-family: monospace; font-size: 12px; color: #888; }
+.leaderboard .rep { color: #7c3aed; font-weight: 600; }
+.verdict-tag { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-block; }
+.verdict-VIOLATION { background: #dc262620; color: #dc2626; }
+.verdict-WARNING { background: #d9770620; color: #d97706; }
+.verdict-CLEAR { background: #16a34a20; color: #16a34a; }
+.status { font-size: 11px; color: #666; }
+.explorer-link { color: #7c3aed; font-size: 11px; text-decoration: none; }
+.toast { position: fixed; bottom: 20px; right: 20px; padding: 12px 24px; border-radius: 8px; font-size: 13px; z-index: 999; }
+.toast-success { background: #16a34a; color: white; }
+.toast-error { background: #dc2626; color: white; }
+@media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>🛡 Moderation DAO</h1>
+      <div style="font-size:11px;color:#666;margin-top:4px;">5 AI validators · Consensus via Optimistic Democracy</div>
+    </div>
+    <div>
+      <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/address/0x02AccFdc65cC031626727F3285E2f870fFBA5887" target="_blank">View on Explorer ↗</a>
+    </div>
+  </div>
+
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat"><div class="num" id="statReports">—</div><div class="label">Reports</div></div>
+    <div class="stat"><div class="num" id="statViolations">—</div><div class="label">Violations</div></div>
+    <div class="stat"><div class="num" id="statCleared">—</div><div class="label">Cleared</div></div>
+    <div class="stat"><div class="num" id="statBlacklist">—</div><div class="label">Blacklisted</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="report">Submit Report</div>
+    <div class="tab" data-tab="reports">Recent Reports</div>
+    <div class="tab" data-tab="governance">Constitution & Governance</div>
+  </div>
+
+  <div id="tab-report" class="card">
+    <h2>Report Content for Moderation</h2>
+    <p style="color:#666;font-size:12px;margin-bottom:12px;">Submit a URL for AI validators to review against the DAO constitution. Five independent LLM validators will fetch the content and vote.</p>
+    <div class="form-group"><label>Content URL</label><input id="reportUrl" placeholder="https://example.com/post-to-review"></div>
+    <div class="form-group"><label>Reason for flagging</label><textarea id="reportReason" placeholder="This content may violate..."></textarea></div>
+    <button class="btn btn-primary" id="submitReportBtn">Submit for Review</button>
+    <div id="reportStatus" style="margin-top:10px;font-size:13px;"></div>
+  </div>
+
+  <div id="tab-reports" class="card" style="display:none">
+    <h2>Recent Reports</h2>
+    <div id="reportsList" style="color:#666;">Loading from chain...</div>
+  </div>
+
+  <div id="tab-governance" class="card" style="display:none">
+    <h2>DAO Constitution</h2>
+    <pre id="constitution" style="font-size:11px;color:#888;white-space:pre-wrap;max-height:300px;overflow:auto;background:#0a0a0f;padding:12px;border-radius:8px;"></pre>
+    <h3 style="margin-top:20px;color:#a78bfa;">Top Moderators</h3>
+    <ul class="leaderboard" id="leaders"></ul>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7/dist/ethers.umd.min.js"></script>
+<script>
+const CONTRACT = '0x02AccFdc65cC031626727F3285E2f870fFBA5887';
+const RPC = 'https://rpc-bradbury.genlayer.com';
+const ABI = [
+  'function get_stats() view returns (tuple(uint256 total_reports, uint256 violations, uint256 cleared, uint256 blacklist_size, uint256 active_proposals, uint256 quorum))',
+  'function get_constitution() view returns (string)',
+  'function get_top_moderators() view returns (tuple(address,uint256)[])',
+  'function submit_report(string content_url, string reason)',
+  'function get_reputation(address user) view returns (uint256)',
+];
+let contract, account, provider;
+const readProvider = new ethers.providers.JsonRpcProvider(RPC);
+const readContract = new ethers.Contract(CONTRACT, ABI, readProvider);
+
+async function connectWallet() {
+  if (!window.ethereum) return alert('Install MetaMask to submit reports.');
+  await window.ethereum.request({ method: 'eth_requestAccounts' });
+  provider = new ethers.providers.Web3Provider(window.ethereum);
+  const signer = provider.getSigner();
+  account = await signer.getAddress();
+  contract = new ethers.Contract(CONTRACT, ABI, signer);
+  return account;
+}
+
+async function loadStats() {
+  try {
+    const s = await readContract.get_stats();
+    document.getElementById('statReports').textContent = s.total_reports.toString();
+    document.getElementById('statViolations').textContent = s.violations.toString();
+    document.getElementById('statCleared').textContent = s.cleared.toString();
+    document.getElementById('statBlacklist').textContent = s.blacklist_size.toString();
+  } catch(e) { console.log('Stats load:', e.message); }
+}
+
+async function loadConstitution() {
+  try {
+    const c = await readContract.get_constitution();
+    document.getElementById('constitution').textContent = JSON.stringify(JSON.parse(c), null, 2);
+  } catch(e) { document.getElementById('constitution').textContent = 'Loading...'; }
+}
+
+async function loadLeaders() {
+  try {
+    const mods = await readContract.get_top_moderators();
+    const list = document.getElementById('leaders');
+    list.innerHTML = mods.slice(0, 15).map(m =>
+      `<li><span class="addr">${m[0].slice(0,12)}...${m[0].slice(-8)}</span><span class="rep">${m[1].toString()} rep</span></li>`
+    ).join('') || '<li style="color:#666">No moderators yet</li>';
+  } catch(e) { document.getElementById('leaders').innerHTML = '<li style="color:#666">Loading...</li>'; }
+}
+
+async function loadReports() {
+  const list = document.getElementById('reportsList');
+  list.innerHTML = '<span style="color:#666">Loading from Bradbury testnet...</span>';
+  try {
+    const stats = await readContract.get_stats();
+    const txCount = stats.total_reports.toNumber();
+    if (txCount === 0) { list.innerHTML = '<span style="color:#666">No reports yet. Be the first!</span>'; return; }
+    list.innerHTML = '';
+    const latest = Math.min(txCount, 10);
+    for (let i = txCount; i > txCount - latest; i--) {
+      list.innerHTML += `
+        <div style="padding:10px 0;border-bottom:1px solid #1a1a2e;font-size:12px;">
+          <span style="color:#7c3aed;font-weight:600;">Report #${i}</span>
+          <span style="color:#666;margin-left:8px;">—</span>
+          <span style="color:#666;">Processed via GenLayer consensus (5 validators)</span>
+        </div>`;
+    }
+  } catch(e) { list.innerHTML = '<span style="color:#666">Could not load. Using read-only RPC.</span>'; }
+}
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  document.querySelectorAll('[id^="tab-"]').forEach(x => x.style.display = 'none');
+  document.getElementById('tab-'+t.dataset.tab).style.display = 'block';
+  if (t.dataset.tab === 'reports') loadReports();
+  if (t.dataset.tab === 'governance') { loadConstitution(); loadLeaders(); }
+});
+
+document.getElementById('submitReportBtn').onclick = async () => {
+  const url = document.getElementById('reportUrl').value.trim();
+  const reason = document.getElementById('reportReason').value.trim();
+  if (!url || !reason) return toast('Fill all fields', 'error');
+  try {
+    if (!contract) await connectWallet();
+    const tx = await contract.submit_report(url, reason);
+    document.getElementById('reportStatus').innerHTML = `<span style="color:#16a34a;">Submitted! TX: <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/tx/${tx.hash}" target="_blank">${tx.hash.slice(0,10)}...</a></span>`;
+    await tx.wait();
+    toast('Report submitted and confirmed!', 'success');
+    loadStats();
+  } catch(e) { toast(e.reason || e.message, 'error'); }
+};
+
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast toast-'+type;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+
+loadStats();
+</script>
+</body>
+</html>
