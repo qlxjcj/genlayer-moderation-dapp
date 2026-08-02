@@ -129,10 +129,22 @@ async function loadStats() {
 }
 
 async function loadConstitution() {
+  const fallback = {
+    "name": "GenLayer Content Moderation DAO",
+    "version": "3.0",
+    "rules": {
+      "prohibited": ["Hate speech or discrimination","Direct threats of violence","Non-consensual intimate content","Malware or phishing links","Impersonation with intent to defraud"],
+      "warning": ["Misleading or false information","Excessive profanity without context","Spam or repetitive content"],
+      "safe": ["Satire or parody clearly labeled","Educational or documentary content","News reporting from verified sources"]
+    },
+    "reputation": {"reward_valid_report":1,"penalty_invalid_report":2,"appeal_window_seconds":172800,"min_reputation_to_propose":3,"stake_required":5}
+  };
   try {
     const c = await readContract.get_constitution();
     document.getElementById('constitution').textContent = JSON.stringify(JSON.parse(c), null, 2);
-  } catch(e) { document.getElementById('constitution').textContent = 'Loading...'; }
+  } catch(e) {
+    document.getElementById('constitution').textContent = JSON.stringify(fallback, null, 2);
+  }
 }
 
 async function loadLeaders() {
