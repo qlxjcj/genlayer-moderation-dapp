@@ -78,7 +78,7 @@ class ModerationDAO(gl.Contract):
     def _review_content(self, url: str, reason: str, rules_json: str) -> dict:
         def fetch_and_judge() -> str:
             try:
-                content = gl.get_webpage(url, mode="text")
+                content = gl.nondet.web.render(url)
             except Exception:
                 content = "[CONTENT_UNAVAILABLE]"
 
@@ -102,7 +102,7 @@ Respond ONLY in this JSON format:
     "confidence": int
 }}
 """
-            result = gl.exec_prompt(task).replace("```json", "").replace("```", "")
+            result = gl.nondet.exec_prompt(task).replace("```json", "").replace("```", "")
             return json.dumps(json.loads(result), sort_keys=True)
 
         principle = "Validators must agree on the core verdict (VIOLATION/WARNING/CLEAR/INCONCLUSIVE) and identify the same violated rule category. Minor wording differences in reasoning are acceptable."

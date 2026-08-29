@@ -49,20 +49,20 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 <div class="container">
   <div class="header">
     <div>
-      <h1>🛡 Moderation DAO</h1>
+      <h1>Moderation DAO</h1>
       <div style="font-size:11px;color:#666;margin-top:4px;">5 AI validators · Consensus via Optimistic Democracy</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;">
-      <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/address/0x02AccFdc65cC031626727F3285E2f870fFBA5887" target="_blank">View on Explorer ↗</a>
+      <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/address/0xA889963D4EE7d75989d6A8F0D1D11896D4165606" target="_blank">View on Explorer</a>
       <button class="btn btn-outline btn-sm" id="connectBtn">Connect Wallet</button>
     </div>
   </div>
 
   <div class="stats-grid" id="statsGrid">
-    <div class="stat"><div class="num" id="statReports">—</div><div class="label">Reports</div></div>
-    <div class="stat"><div class="num" id="statViolations">—</div><div class="label">Violations</div></div>
-    <div class="stat"><div class="num" id="statCleared">—</div><div class="label">Cleared</div></div>
-    <div class="stat"><div class="num" id="statBlacklist">—</div><div class="label">Blacklisted</div></div>
+    <div class="stat"><div class="num" id="statReports">-</div><div class="label">Reports</div></div>
+    <div class="stat"><div class="num" id="statViolations">-</div><div class="label">Violations</div></div>
+    <div class="stat"><div class="num" id="statCleared">-</div><div class="label">Cleared</div></div>
+    <div class="stat"><div class="num" id="statBlacklist">-</div><div class="label">Blacklisted</div></div>
   </div>
 
   <div class="tabs">
@@ -93,34 +93,61 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/ethers@5.7/dist/ethers.umd.min.js"></script>
-<script>
-const CONTRACT = '0x02AccFdc65cC031626727F3285E2f870fFBA5887';
-const RPC = 'https://rpc-bradbury.genlayer.com';
-const ABI = [
-  'function get_stats() view returns (tuple(uint256 total_reports, uint256 violations, uint256 cleared, uint256 blacklist_size, uint256 active_proposals, uint256 quorum))',
-  'function get_constitution() view returns (string)',
-  'function get_top_moderators() view returns (tuple(address,uint256)[])',
-  'function submit_report(string content_url, string reason)',
-  'function get_reputation(address user) view returns (uint256)',
-];
-let contract, account, provider;
-const readProvider = new ethers.providers.JsonRpcProvider(RPC);
-const readContract = new ethers.Contract(CONTRACT, ABI, readProvider);
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/genlayer-js@1.1.8/+esm';
+
+const CONTRACT = '0xA889963D4EE7d75989d6A8F0D1D11896D4165606';
+
+const readClient = createClient({
+  chain: { id: 2365, name: 'Bradbury', rpcUrls: { default: { http: ['https://rpc-bradbury.genlayer.com'] } }, nativeCurrency: { name: 'GEN', symbol: 'GEN', decimals: 18 } }
+});
+
+let writeClient = null;
+let account = null;
 
 async function connectWallet() {
-  if (!window.ethereum) return alert('Install MetaMask to submit reports.');
+  if (!window.ethereum) throw new Error('Install MetaMask to submit reports.');
   await window.ethereum.request({ method: 'eth_requestAccounts' });
-  provider = new ethers.providers.Web3Provider(window.ethereum);
-  const signer = provider.getSigner();
-  account = await signer.getAddress();
-  contract = new ethers.Contract(CONTRACT, ABI, signer);
+  const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+  account = accounts[0];
+
+  writeClient = createClient({
+    chain: { id: 2365, name: 'Bradbury', rpcUrls: { default: { http: ['https://rpc-bradbury.genlayer.com'] } }, nativeCurrency: { name: 'GEN', symbol: 'GEN', decimals: 18 } },
+    account: account,
+    provider: window.ethereum
+  });
+
+  await writeClient.connect('testnetBradbury');
   return account;
+}
+
+async function readContract(method, args) {
+  const result = await readClient.readContract({
+    address: CONTRACT,
+    functionName: method,
+    args: args
+  });
+  return result;
+}
+
+async function writeContract(method, args) {
+  if (!writeClient) await connectWallet();
+  const txHash = await writeClient.writeContract({
+    address: CONTRACT,
+    functionName: method,
+    args: args,
+    value: 0n
+  });
+  const receipt = await writeClient.waitForTransactionReceipt({
+    hash: txHash,
+    status: 'ACCEPTED'
+  });
+  return { hash: txHash, receipt };
 }
 
 async function loadStats() {
   try {
-    const s = await readContract.get_stats();
+    const s = await readContract('get_stats', []);
     document.getElementById('statReports').textContent = s.total_reports.toString();
     document.getElementById('statViolations').textContent = s.violations.toString();
     document.getElementById('statCleared').textContent = s.cleared.toString();
@@ -140,7 +167,7 @@ async function loadConstitution() {
     "reputation": {"reward_valid_report":1,"penalty_invalid_report":2,"appeal_window_seconds":172800,"min_reputation_to_propose":3,"stake_required":5}
   };
   try {
-    const c = await readContract.get_constitution();
+    const c = await readContract('get_constitution', []);
     document.getElementById('constitution').textContent = JSON.stringify(JSON.parse(c), null, 2);
   } catch(e) {
     document.getElementById('constitution').textContent = JSON.stringify(fallback, null, 2);
@@ -149,7 +176,7 @@ async function loadConstitution() {
 
 async function loadLeaders() {
   try {
-    const mods = await readContract.get_top_moderators();
+    const mods = await readContract('get_top_moderators', []);
     const list = document.getElementById('leaders');
     list.innerHTML = mods.slice(0, 15).map(m =>
       `<li><span class="addr">${m[0].slice(0,12)}...${m[0].slice(-8)}</span><span class="rep">${m[1].toString()} rep</span></li>`
@@ -161,8 +188,8 @@ async function loadReports() {
   const list = document.getElementById('reportsList');
   list.innerHTML = '<span style="color:#666">Loading from Bradbury testnet...</span>';
   try {
-    const stats = await readContract.get_stats();
-    const txCount = stats.total_reports.toNumber();
+    const stats = await readContract('get_stats', []);
+    const txCount = Number(stats.total_reports);
     if (txCount === 0) { list.innerHTML = '<span style="color:#666">No reports yet. Be the first!</span>'; return; }
     list.innerHTML = '';
     const latest = Math.min(txCount, 10);
@@ -170,7 +197,7 @@ async function loadReports() {
       list.innerHTML += `
         <div style="padding:10px 0;border-bottom:1px solid #1a1a2e;font-size:12px;">
           <span style="color:#7c3aed;font-weight:600;">Report #${i}</span>
-          <span style="color:#666;margin-left:8px;">—</span>
+          <span style="color:#666;margin-left:8px;">-</span>
           <span style="color:#666;">Processed via GenLayer consensus (5 validators)</span>
         </div>`;
     }
@@ -191,13 +218,11 @@ document.getElementById('submitReportBtn').onclick = async () => {
   const reason = document.getElementById('reportReason').value.trim();
   if (!url || !reason) return toast('Fill all fields', 'error');
   try {
-    if (!contract) await connectWallet();
-    const tx = await contract.submit_report(url, reason);
-    document.getElementById('reportStatus').innerHTML = `<span style="color:#16a34a;">Submitted! TX: <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/tx/${tx.hash}" target="_blank">${tx.hash.slice(0,10)}...</a></span>`;
-    await tx.wait();
+    const { hash } = await writeContract('submit_report', [url, reason]);
+    document.getElementById('reportStatus').innerHTML = `<span style="color:#16a34a;">Submitted! TX: <a class="explorer-link" href="https://explorer-bradbury.genlayer.com/tx/${hash}" target="_blank">${hash.slice(0,10)}...</a></span>`;
     toast('Report submitted and confirmed!', 'success');
     loadStats();
-  } catch(e) { toast(e.reason || e.message, 'error'); }
+  } catch(e) { toast(e.message, 'error'); }
 };
 
 document.getElementById('connectBtn').onclick = async () => {
